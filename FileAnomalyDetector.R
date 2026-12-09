@@ -24,9 +24,9 @@ FileAnomalyDetector <- R6Class(
     
     .where = function(dated, column_name = NULL) {
       w <- sprintf("file_type = '%s' and region = '%s' and dated between '%s' and '%s'",
-              self$type, self$region, dated-1,dated-31)
+              self$type, self$region, dated-31, dated-1)
       if (is.null(column_name)) return(w)
-      return(sprintf("% and column_name = '%s'",column_name))
+      return(sprintf("%s and column_name = '%s'", w, column_name))
     },
     .get = function(tbl, col, dated, column_name = NULL) {
       .select <- sprintf("avg(%s)-3*stddev(%s),avg(%s)+3*stddev(%s)",col,col,col,col)
@@ -57,7 +57,7 @@ FileAnomalyDetector <- R6Class(
                  records_added = length(setdiff(df.curr[[iden]],df.prev[[iden]])),
                  records_removed = length(setdiff(df.prev[[iden]],df.curr[[iden]])))
       
-      dbWriteTable(pconn, 'file_stat', file.stats, append = TRUE, row.names = FALSE)
+      dbWriteTable(self$pconn, 'file_stat', file.stats, append = TRUE, row.names = FALSE)
                  
       
       stats <- self$calculate_stats(df.curr,df.prev)
@@ -71,7 +71,7 @@ FileAnomalyDetector <- R6Class(
                 dated = dated, 
                 stats)
       
-      dbWriteTable(pconn, 'file_column_stat', stats, append = TRUE, row.names = FALSE)
+      dbWriteTable(self$pconn, 'file_column_stat', stats, append = TRUE, row.names = FALSE)
     },
     
     calculate_stats = function(df.curr,df.prev){
@@ -85,9 +85,8 @@ FileAnomalyDetector <- R6Class(
         if (!is.numeric(v)) {
           c(cnt,rep(as.numeric(NA),8))
         } else {
-          if (cnt == 0) return(cnt,rep(as.numeric(NA),8))
-          v2 <- df.prev[ids,col]
-          .corr <- tryCatch(cor(v,v2,use='complete.obs'), error = function(e) return(as.numeric(NA)))
+          if (cnt == 0) return(c(cnt,rep(as.numeric(NA),8)))
+          .corr <- tryCatch(cor(v,df.prev[ids,col],use='complete.obs'), error = function(e) return(as.numeric(NA)))
           v <- sort(v[!is.na(v)])
           n <- length(v)
           c(cnt, .corr, v[1],v[ceiling(0.25 * n)], v[ceiling(0.50 * n)], v[ceiling(0.75 * n)], v[n], mean(v), sd(v))
